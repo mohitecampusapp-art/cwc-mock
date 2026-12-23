@@ -30,7 +30,9 @@ function home() {
   app.innerHTML = `<header><h1>CWC Junior Executive (General)</h1><p>10 practice mock tests. These are original practice questions, not past papers.</p></header>
     <main>${pending && !pending.done ? `<div class="notice">You have an unfinished attempt of Mock Test ${pending.id}. <button class="primary" id="resume">Resume</button> <button id="discard">Discard</button></div>` : ''}
     <div class="notice">Marking: +1 correct, −0.25 wrong, 0 unattempted. Answers and explanations appear only after you submit. Current affairs reflect December 2026 or earlier; check them again before your exam.</div>
+    <div class="panel"><h2>Descriptive English Lab</h2><p>Writing guide, essays, comprehension and letters with model answers, type-along typing practice, timer and draft checker.</p><button class="primary" id="lab">Open the lab</button></div>
     <div class="grid">${cards}</div></main>`;
+  document.getElementById('lab').onclick = DESC.lab;
   app.querySelectorAll('[data-start]').forEach(b => b.onclick = () => start(+b.dataset.start, null));
   app.querySelectorAll('[data-section]').forEach(s => s.onchange = () => s.value !== '' && start(+s.dataset.section, +s.value));
   if (pending && !pending.done) {
@@ -64,7 +66,7 @@ function exam() {
   let body;
   if (sec.descriptive) {
     body = `<p class="qtext"><b>${q.type}</b> (${q.marks} marks, about ${q.words} words)<br>${esc(q.prompt)}</p>
-      <textarea id="ans" rows="14" placeholder="Type your answer here">${esc(state.text[k] || '')}</textarea><p class="muted" id="wc"></p>`;
+      <div class="writebox"><textarea id="ans" rows="14" placeholder="Type your answer here">${esc(state.text[k] || '')}</textarea><span id="wc" title="words written / word limit"></span></div>`;
   } else {
     body = `${q.data ? `<div class="data">${q.data}</div>` : ''}<p class="qtext">${esc(q.q)}</p>` +
       q.o.map((o, i) => `<label class="opt${state.answers[k] === i ? ' sel' : ''}"><input type="radio" name="o" value="${i}" ${state.answers[k] === i ? 'checked' : ''}> <b>${LETTERS[i]}.</b> ${esc(o)}</label>`).join('');
@@ -81,7 +83,7 @@ function exam() {
   const $ = id => document.getElementById(id);
   app.querySelectorAll('[name=o]').forEach(r => r.onchange = () => { state.answers[k] = +r.value; save(); exam(); });
   if (sec.descriptive) {
-    const ta = $('ans'), count = () => $('wc').textContent = 'Words: ' + (ta.value.trim() ? ta.value.trim().split(/\s+/).length : 0);
+    const ta = $('ans'), count = () => DESC.counter(ta, $('wc'), q.words);
     ta.oninput = () => { state.text[k] = ta.value; save(); count(); }; count();
   }
   app.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { state.sec = +b.dataset.s; state.q = 0; save(); exam(); });
@@ -157,7 +159,8 @@ function results() {
         items += `<div class="sol"><p class="qtext"><b>Q${i + 1}. ${q.type}</b> – ${esc(q.prompt)}</p>
           <p><b>Your answer:</b></p><p class="pre box">${esc(state.text[k] || 'Not attempted')}</p>
           <p class="explain"><b>Model points:</b> ${esc(q.points)}</p>
-          <p class="muted">Marking guide (15): content 6, structure 3, grammar and spelling 4, word limit and format 2.</p>
+          ${DESC.checksHtml(state.text[k] || '', q)}${DESC.modelHtml(test.id - 1, i)}
+          <p class="muted">Marking guide (15): ${q.type === 'Comprehension' ? 'correct points 9, own words 3, grammar and length 3' : 'content 6, structure 3, grammar and spelling 4, word limit and format 2'}.</p>
           <label>My marks (0–15): <input type="number" min="0" max="15" step="0.5" data-self="${k}" value="${state.self[k] ?? ''}"></label></div>`;
         return;
       }

@@ -96,7 +96,7 @@ function buildTest(t) {
       { name: 'Data Interpretation & Quantitative Aptitude', minutes: 55, questions: di.concat(ar) },
       { name: 'General Awareness', minutes: 25, questions: ga },
       { name: 'English Language', minutes: 30, questions: eng },
-      { name: 'Descriptive English', minutes: 25, descriptive: true, questions: G.ENG.descriptive[t] }
+      { name: 'Descriptive English', minutes: 30, descriptive: true, questions: G.ENG.descriptive[t].slice(0, 2) }
     ]
   };
 }
