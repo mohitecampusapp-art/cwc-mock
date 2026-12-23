@@ -2,9 +2,9 @@
 const app = document.getElementById('app');
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const store = {
-  get(k, d) { try { return JSON.parse(localStorage.getItem('cwc_' + k)) ?? d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem('cwc_' + k, JSON.stringify(v)); } catch { /* private mode */ } },
-  del(k) { try { localStorage.removeItem('cwc_' + k); } catch { /* ignore */ } }
+  get(k, d) { try { return JSON.parse(localStorage.getItem('cwc2_' + k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('cwc2_' + k, JSON.stringify(v)); } catch { /* private mode */ } },
+  del(k) { try { localStorage.removeItem('cwc2_' + k); } catch { /* ignore */ } }
 };
 let test, state, timer = null, filter = 'all';
 const LETTERS = 'ABCD';

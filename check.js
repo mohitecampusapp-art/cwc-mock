@@ -1,5 +1,5 @@
 // Run with: node check.js   (validates all 10 tests)
-['bank-gk', 'bank-computer', 'bank-english', 'bank-extra', 'generators'].forEach(f => require('./js/' + f + '.js'));
+['bank-gk', 'bank-computer', 'bank-english', 'bank-extra', 'generators', 'hard'].forEach(f => require('./js/' + f + '.js'));
 let problems = 0;
 const bad = m => { problems++; if (problems < 40) console.log('PROBLEM:', m); };
 const seen = {};
