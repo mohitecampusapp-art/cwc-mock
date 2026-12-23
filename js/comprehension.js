@@ -59,10 +59,26 @@ SETS.forEach(([passage, q1, a1, q2, a2, q3, a3], t) => {
   MODELS[t] = [MODELS[t][0], `1. ${a1}\n\n2. ${a2}\n\n3. ${a3}`, MODELS[t][1]];
 });
 
+/* grey model text with the typed characters coloured; anything typed past the end is shown after it */
+function paint(ghost, v, target) {
+  let html = '';
+  for (let n = 0; n < target.length; n++) {
+    const cls = [n < v.length ? (v[n] === target[n] ? 'hit' : 'miss') : '', n === v.length ? 'caret' : ''].join(' ').trim();
+    const ch = target[n] === '\n' ? '↵\n\n' : esc(target[n]);
+    html += cls ? `<span class="${cls}">${ch}</span>` : ch;
+  }
+  if (v.length >= target.length) html += esc(v.slice(target.length)) + '<span class="caret"></span>';
+  ghost.innerHTML = html;
+  const caret = ghost.querySelector('.caret');
+  if (caret && v.length) { const r = caret.getBoundingClientRect(); if (r.bottom > innerHeight - 40 || r.top < 80) caret.scrollIntoView({ block: 'center' }); }
+}
+G.DESC.paint = paint;
+G.DESC.target = (t, i) => MODELS[t][i].replace(/\n+/g, '\n').trim();
+
 /* ---------- typing practice: the model answer shows inside the box and you type over it ---------- */
 function typing(t, i, back) {
   const task = D[t][i];
-  const target = MODELS[t][i].replace(/\n+/g, '\n').trim(), total = G.DESC.countWords(target);
+  const target = G.DESC.target(t, i), total = G.DESC.countWords(target);
   let started = 0, keys = 0, hits = 0, last = '', clock = null;
   app.innerHTML = `<div class="bar"><b>Type along: ${esc(task.type)}</b><span id="clock">0:00</span><button id="back">Back</button></div><main><div class="panel">
     <p class="qtext"><b>${esc(task.prompt)}</b></p>
@@ -79,18 +95,7 @@ function typing(t, i, back) {
     $('count').textContent = G.DESC.countWords(v) + '/' + total;
   };
   const stop = () => { clearInterval(clock); clock = null; };
-  const draw = () => {
-    const v = ta.value;
-    let html = '';
-    for (let n = 0; n < target.length; n++) {
-      const cls = [n < v.length ? (v[n] === target[n] ? 'hit' : 'miss') : '', n === v.length ? 'caret' : ''].join(' ').trim();
-      const ch = target[n] === '\n' ? '↵\n\n' : esc(target[n]);
-      html += cls ? `<span class="${cls}">${ch}</span>` : ch;
-    }
-    ghost.innerHTML = html;
-    const caret = ghost.querySelector('.caret');
-    if (caret && v.length) { const r = caret.getBoundingClientRect(); if (r.bottom > innerHeight - 40 || r.top < 80) caret.scrollIntoView({ block: 'center' }); }
-  };
+  const draw = () => paint(ghost, ta.value, target);
   ta.oninput = () => {
     const v = ta.value;
     if (!started) { started = Date.now(); clock = setInterval(() => document.getElementById('type') === ta ? stats() : stop(), 1000); }

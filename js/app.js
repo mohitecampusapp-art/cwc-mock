@@ -6,13 +6,14 @@ const store = {
   set(k, v) { try { localStorage.setItem('cwc2_' + k, JSON.stringify(v)); } catch { /* private mode */ } },
   del(k) { try { localStorage.removeItem('cwc2_' + k); } catch { /* ignore */ } }
 };
-let test, state, timer = null, filter = 'all';
+let test, state, timer = null, filter = 'all', openHint = null; /* hint is closed by default */
 const LETTERS = 'ABCD';
 
 /* flat list of the sections in this attempt */
 const secs = () => state.section === null ? test.sections : [test.sections[state.section]];
 const key = (s, q) => test.sections.indexOf(secs()[s]) + '-' + q;
 const save = () => store.set('attempt', state);
+const hintOn = () => store.get('hint', true);
 
 function home() {
   stopTimer();
@@ -44,6 +45,7 @@ function home() {
 function start(id, section) {
   const old = store.get('attempt', null);
   if (old && !old.done && !confirm('This will discard your unfinished attempt. Continue?')) return home();
+  openHint = null;
   test = buildTest(id - 1);
   const minutes = section === null ? 180 : test.sections[section].minutes;
   state = { id, section, answers: {}, review: {}, text: {}, self: {}, sec: 0, q: 0, end: Date.now() + minutes * 60000, done: false };
@@ -66,9 +68,14 @@ function exam() {
   let body;
   if (sec.descriptive) {
     body = `<p class="qtext"><b>${q.type}</b> (${q.marks} marks, about ${q.words} words)<br>${esc(q.prompt)}</p>
-      <div class="writebox"><textarea id="ans" rows="14" placeholder="Type your answer here">${esc(state.text[k] || '')}</textarea><span id="wc" title="words written / word limit"></span></div>`;
+      <div class="actions"><button id="hint">${hintOn() ? 'Hide model answer (write on my own)' : 'Show model answer in the box'}</button></div>
+      ${hintOn() ? `<p class="muted">The grey text is the model answer. Click in the box and type over it. Press Enter at ↵.</p>
+      <div class="typebox"><div id="ghost" aria-hidden="true"></div><textarea id="ans" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" aria-label="Your answer">${esc(state.text[k] || '')}</textarea><span id="wc"></span></div>`
+      : `<div class="writebox"><textarea id="ans" rows="14" placeholder="Type your answer here">${esc(state.text[k] || '')}</textarea><span id="wc" title="words written / word limit"></span></div>`}`;
   } else {
-    body = `${q.data ? `<div class="data">${q.data}</div>` : ''}<p class="qtext">${esc(q.q)}</p>` +
+    const open = openHint === state.id + ':' + k;
+    body = `${q.data ? `<div class="data">${q.data}</div>` : ''}<p class="qtext">${esc(q.q)}</p>
+      <button class="eye" id="eye" aria-expanded="${open}">👁 ${open ? 'Hide hint' : 'Show hint'}</button>${open ? `<div class="hint">${hintHtml(q)}</div>` : ''}` +
       q.o.map((o, i) => `<label class="opt${state.answers[k] === i ? ' sel' : ''}"><input type="radio" name="o" value="${i}" ${state.answers[k] === i ? 'checked' : ''}> <b>${LETTERS[i]}.</b> ${esc(o)}</label>`).join('');
   }
   const palette = sec.questions.map((_, i) => {
@@ -81,18 +88,26 @@ function exam() {
       <div class="actions"><button id="prev">← Previous</button><button id="clear">Clear</button><button id="mark">${state.review[k] ? 'Unmark' : 'Mark for review'}</button><button class="primary" id="next">Save &amp; Next →</button></div></section>
     <aside class="panel"><div class="palette">${palette}</div><p class="muted"><span class="key ans"></span> Answered <span class="key rev"></span> Marked <span class="key cur"></span> Current</p><button id="exit">Save &amp; exit</button></aside></div>`;
   const $ = id => document.getElementById(id);
+  if ($('eye')) $('eye').onclick = () => { openHint = openHint === state.id + ':' + k ? null : state.id + ':' + k; exam(); };
   app.querySelectorAll('[name=o]').forEach(r => r.onchange = () => { state.answers[k] = +r.value; save(); exam(); });
   if (sec.descriptive) {
     const ta = $('ans'), count = () => DESC.counter(ta, $('wc'), q.words);
-    ta.oninput = () => { state.text[k] = ta.value; save(); count(); }; count();
+    const ghost = $('ghost'), show = () => { if (ghost) DESC.paint(ghost, ta.value, DESC.target(test.id - 1, state.q)); count(); };
+    ta.oninput = () => { state.text[k] = ta.value; save(); show(); };
+    if (ghost) {
+      ta.onpaste = ta.ondrop = e => e.preventDefault();
+      ta.onclick = ta.onkeyup = () => ta.setSelectionRange(ta.value.length, ta.value.length);
+    }
+    $('hint').onclick = () => { store.set('hint', !hintOn()); exam(); };
+    show();
   }
-  app.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { state.sec = +b.dataset.s; state.q = 0; save(); exam(); });
-  app.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { state.q = +b.dataset.q; save(); exam(); });
+  app.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { openHint = null; state.sec = +b.dataset.s; state.q = 0; save(); exam(); });
+  app.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { openHint = null; state.q = +b.dataset.q; save(); exam(); });
   const move = d => {
     let s = state.sec, i = state.q + d;
     if (i >= S[s].questions.length) { if (s + 1 < S.length) { s++; i = 0; } else i--; }
     if (i < 0) { if (s > 0) { s--; i = S[s].questions.length - 1; } else i = 0; }
-    state.sec = s; state.q = i; save(); exam(); scrollTo(0, 0);
+    openHint = null; state.sec = s; state.q = i; save(); exam(); scrollTo(0, 0);
   };
   $('prev').onclick = () => move(-1);
   $('next').onclick = () => move(1);
